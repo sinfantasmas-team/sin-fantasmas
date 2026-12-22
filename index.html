@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8">
+<title>Trabajo en grupo sin fantasmas</title>
+<meta name="claude:search" content="App para trabajos en grupo universitarios: crear un grupo, repartir tareas, revisar avances, chatear y descargar un PDF de aportaciones.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>
+:root{--bg:#f4f7fe;--card:#fff;--tx:#14264a;--mu:#64738f;--ac:#4f7fe8;--soft:#e6eefd;box-sizing:border-box;color-scheme:light;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#101827;--card:#1a2437;--tx:#eaf0ff;--mu:#9dacc8;--soft:#243352;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#101827;--card:#1a2437;--tx:#eaf0ff;--mu:#9dacc8;--soft:#243352;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 system-ui,sans-serif}
+main{max-width:480px;margin:auto;padding:16px}h1{font-size:26px;margin:4px 0}h2{font-size:18px;margin:20px 0 8px}
+.c{background:var(--card);border-radius:16px;padding:12px;margin:8px 0}.m{color:var(--mu);font-size:13px}
+input,select{width:100%;padding:11px;margin:4px 0;border:1px solid var(--soft);border-radius:12px;background:var(--card);color:var(--tx);font:inherit}
+button,a.b{border:0;border-radius:12px;padding:10px 14px;background:var(--ac);color:#fff;font:inherit;cursor:pointer;text-decoration:none;display:inline-block;margin:3px 3px 3px 0}
+.s{background:var(--soft);color:var(--tx)}.bar{height:8px;background:var(--soft);border-radius:9px;overflow:hidden;margin:6px 0}.bar i{display:block;height:100%;background:var(--ac)}
+nav{display:flex;gap:4px}nav button{flex:1;padding:9px 2px}.w{border-left:4px solid #e9a23b}
+</style></head><body><main id="app">Cargando…</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+// PEGA AQUÍ los datos de tu proyecto de Supabase
+const SB_URL='https://wkceearetlwagjtcpvap.supabase.co';
+const SB_KEY='sb_publishable_SUkE5lhF04lsFZHx4Y16Cg_ndl577uo';
+const app=document.getElementById('app'),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},keep=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const uid=()=>Math.random().toString(36).slice(2,8).toUpperCase();
+let sb=null,user=null,canal=null,gid=null,tab='tareas',G=null,T=[],M=[],subs=[],mine=load('sf_mine',[]),me=load('sf_me',{});
+const fallo=()=>alertBox('No se ha podido conectar. Revisa tu conexión y la configuración de Supabase.');
+async function get(p){const{data,error}=await sb.from('docs').select('data').eq('path',p).maybeSingle();if(error)fallo();return data?.data}
+async function put(p,v){const{error}=await sb.from('docs').upsert({path:p,gid:p.split('/')[1],data:v});if(error)return fallo();await cargar()}
+async function member(id){const{error}=await sb.from('members').upsert({gid:id,uid:user.id},{ignoreDuplicates:true});if(error){fallo();throw error}}
+function alertBox(t){app.insertAdjacentHTML('afterbegin',`<p class="c w">${esc(t)}</p>`);scrollTo(0,0)}
+async function cargar(){const id=gid;if(!id)return;const{data,error}=await sb.from('docs').select('path,data').eq('gid',id);if(error)return fallo();if(id!=gid)return;
+ const rows=n=>data.filter(r=>r.path.startsWith(`groups/${id}/${n}/`)).map(r=>r.data);
+ G=data.find(r=>r.path=='groups/'+id)?.data;T=rows('tasks').sort((a,b)=>a.due.localeCompare(b.due));M=rows('msgs').sort((a,b)=>a.ts-b.ts);draw()}
+function cerrar(){if(canal)sb.removeChannel(canal);canal=null}
+function open(id){cerrar();gid=id;G=null;T=[];M=[];tab='tareas';draw();
+ canal=sb.channel('g'+id).on('postgres_changes',{event:'*',schema:'public',table:'docs',filter:'gid=eq.'+id},cargar).subscribe();cargar()}
+function home(){cerrar();gid=null;draw()}
+function draw(){
+ if(gid&&!G){app.innerHTML='<p>Cargando grupo…</p><button class="s" onclick="home()">Volver</button>';return}
+ const old={},f=document.activeElement?.id;app.querySelectorAll('input,select').forEach(e=>old[e.id]=e.value);
+const demo='';
+ if(!gid){app.innerHTML=`<h1>🦉 Sin fantasmas</h1><p class="m">Reparto claro y aportaciones a la vista.</p>${demo}
+ ${mine.map(g=>`<button class="s" onclick="open('${esc(g.id)}')">${esc(g.name)}</button>`).join('')}
+ <h2>Crear grupo</h2><input id="gn" placeholder="Nombre del trabajo"><label class="m">Fecha de entrega<input id="gd" type="date"></label><input id="yo" placeholder="Tu nombre"><button onclick="create()">Crear grupo</button>
+ <h2>Tengo una invitación</h2><input id="code" placeholder="Código del grupo"><input id="yo2" placeholder="Tu nombre"><button onclick="join()">Unirme</button>`}
+ else{const done=T.filter(t=>t.st==2).length,pc=T.length?Math.round(done*100/T.length):0,who=me[gid];
+ const soon=T.filter(t=>t.st==0&&(new Date(t.due)-Date.now())<2*864e5);
+ let h=`<button class="s" onclick="home()">Mis grupos</button><h1>${esc(G.name)}</h1><div class="m">${G.members.length} miembros, entrega ${esc(G.due)}. Eres ${esc(who)}.</div><div class="bar"><i style="width:${pc}%"></i></div><div class="m">${done} de ${T.length} tareas revisadas</div>
+ ${soon.map(t=>`<p class="c w">Vence pronto o ya ha vencido: ${esc(t.title)} (${esc(t.who)}, ${esc(t.due)})</p>`).join('')}
+ <nav>${['tareas','chat','resumen','invitar'].map(n=>`<button class="${tab==n?'':'s'}" onclick="tab='${n}';draw()">${n[0].toUpperCase()+n.slice(1)}</button>`).join('')}</nav>`;
+ if(tab=='tareas')h+=T.map(t=>`<div class="c"><b>${esc(t.title)}</b><div class="m">${esc(t.who)}, ${esc(t.size)}, ${esc(t.due)}. ${['Pendiente','Por revisar','Revisada por '+esc(t.rev)][t.st]}</div>
+ ${String(t.link).startsWith('https://')?`<a href="${esc(t.link)}" target="_blank" rel="noopener">Ver prueba</a><br>`:''}
+ ${t.st==0&&t.who==who?`<input id="l${esc(t.id)}" placeholder="Enlace de prueba (https://…)"><button onclick="mark('${esc(t.id)}')">Marcar como hecha</button>`:''}
+ ${t.st==1&&t.who!=who?`<button onclick="review('${esc(t.id)}',2)">Confirmar</button><button class="s" onclick="review('${esc(t.id)}',0)">Devolver</button>`:''}</div>`).join('')+
+ `<h2>Nueva tarea</h2><input id="tt" placeholder="Qué hay que hacer"><select id="tw">${G.members.map(m=>`<option>${esc(m)}</option>`).join('')}</select><select id="ts"><option>Pequeña</option><option>Mediana</option><option>Grande</option></select><input id="td" type="date"><button onclick="add()">Añadir tarea</button>`;
+ if(tab=='chat')h+=M.map(m=>`<div class="c"><b>${esc(m.who)}</b><br>${esc(m.text)}</div>`).join('')+`<input id="msg" placeholder="Mensaje al grupo"><button onclick="send()">Enviar</button>`;
+ if(tab=='resumen')h+=G.members.map(m=>{const s=stats(m);return`<div class="c"><b>${esc(m)}</b><div class="m">${s.all} asignadas, ${s.ok} revisadas, ${s.all-s.ok} sin cerrar</div><div class="bar"><i style="width:${s.all?s.ok*100/s.all:0}%"></i></div></div>`}).join('')+'<button onclick="pdf()">Descargar PDF</button>';
+ if(tab=='invitar'){const t=encodeURIComponent(invite());h+=`<p class="c">${esc(invite())}</p><button onclick="copy()">Copiar invitación</button><input id="to" placeholder="Correo o teléfono (no se guarda)"><button class="s" onclick="sendInvite()">Preparar envío</button><p class="m">La invitación incluye el enlace y el código.</p>`}
+ app.innerHTML=demo+h}
+ for(const id in old){const e=document.getElementById(id);if(e&&old[id])e.value=old[id]}if(f)document.getElementById(f)?.focus()}
+const val=id=>document.getElementById(id).value.trim();
+function enter(id,name,n){me[id]=n;keep('sf_me',me);if(!mine.some(g=>g.id==id))mine.push({id,name});keep('sf_mine',mine);open(id)}
+async function create(){const n=val('yo'),name=val('gn'),due=val('gd');if(!n||!name||!due)return alertBox('Rellena el nombre del trabajo, la fecha y tu nombre.');const id=uid()+uid();await member(id);await put('groups/'+id,{name,due,members:[n]});enter(id,name,n)}
+async function join(){const id=val('code').toUpperCase(),n=val('yo2');if(!/^[A-Z0-9]+$/.test(id)||!n)return alertBox('Escribe el código y tu nombre.');await member(id);const g=await get('groups/'+id);if(!g)return alertBox('No encuentro ese grupo.');if(!g.members.includes(n))await put('groups/'+id,{...g,members:[...g.members,n]});enter(id,g.name,n)}
+function add(){const title=val('tt'),due=val('td'),who=val('tw'),size=val('ts');if(!title||!due)return alertBox('Falta la tarea o la fecha.');const id=uid();document.getElementById('tt').value='';put(`groups/${gid}/tasks/${id}`,{id,title,due,who,size,st:0,link:'',rev:''})}
+function mark(id){const t=T.find(x=>x.id==id),link=val('l'+id);if(!link.startsWith('https://'))return alertBox('Añade un enlace que empiece por https://');put(`groups/${gid}/tasks/${id}`,{...t,st:1,link})}
+function review(id,st){put(`groups/${gid}/tasks/${id}`,{...T.find(x=>x.id==id),st,rev:me[gid]})}
+function send(){const text=val('msg');if(!text)return;document.getElementById('msg').value='';put(`groups/${gid}/msgs/${uid()+Date.now()}`,{who:me[gid],text,ts:Date.now()})}
+const invite=()=>`Únete a «${G.name}» en Sin fantasmas. Entra en ${location.href.split('#')[0]} y usa el código ${gid}`;
+function copy(){navigator.clipboard?.writeText(invite()).then(()=>alertBox('Invitación copiada.'),()=>alertBox('Selecciona el texto y cópialo.'))}
+function sendInvite(){const to=val('to');if(!to)return;const t=encodeURIComponent(invite()),u=to.includes('@')?`mailto:${encodeURIComponent(to)}?subject=Invitaci%C3%B3n&body=${t}`:`sms:${to.replace(/[^\d+]/g,'')}?body=${t}`;copy();window.open(u,'_blank')}
+const stats=m=>{const a=T.filter(t=>t.who==m);return{all:a.length,ok:a.filter(t=>t.st==2).length}};
+async function pdf(){try{const d=new jspdf.jsPDF();let y=20;const line=s=>{for(const l of d.splitTextToSize(s,175)){if(y>280){d.addPage();y=20}d.text(l,15,y);y+=8}};
+ line('Aportaciones: '+G.name);for(const m of G.members){y+=4;const s=stats(m);line(`${m}: ${s.all} asignadas, ${s.ok} revisadas`);T.filter(t=>t.who==m).forEach(t=>line(`  - ${t.title} (${t.size}): ${['pendiente','por revisar','revisada'][t.st]}`))}
+ d.save('aportaciones.pdf')}catch(e){alertBox('No se ha descargado el PDF.')}}
+(async()=>{try{sb=supabase.createClient(SB_URL,SB_KEY);let{data}=await sb.auth.getSession();
+ if(!data.session){const r=await sb.auth.signInAnonymously();if(r.error)throw r.error;data=r.data}user=data.session.user;draw()}
+ catch(e){app.textContent='No se ha podido conectar con Supabase. Revisa la URL, la clave y los accesos anónimos.'}})();
+</script></body></html>
