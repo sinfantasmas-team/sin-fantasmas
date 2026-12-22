@@ -14,6 +14,11 @@ input,select{width:100%;padding:11px;margin:4px 0;border:1px solid var(--soft);b
 button,a.b{border:0;border-radius:12px;padding:10px 14px;background:var(--ac);color:#fff;font:inherit;cursor:pointer;text-decoration:none;display:inline-block;margin:3px 3px 3px 0}
 .s{background:var(--soft);color:var(--tx)}.bar{height:8px;background:var(--soft);border-radius:9px;overflow:hidden;margin:6px 0}.bar i{display:block;height:100%;background:var(--ac)}
 nav{display:flex;gap:4px}nav button{flex:1;padding:9px 2px}.w{border-left:4px solid #e9a23b}
+.owl{width:92px;flex:none}.hero{display:flex;align-items:center;gap:10px;background:linear-gradient(135deg,var(--soft),var(--card));border-radius:22px;padding:14px 16px;margin:10px 0}.hero div{flex:1;min-width:0}
+.c{box-shadow:0 6px 18px #3566c41a}.row{display:flex;gap:10px;align-items:flex-start}.row>div{flex:1;min-width:0}
+.ic{width:42px;height:42px;border-radius:13px;display:grid;place-items:center;font-size:20px}.av{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--ac);color:#fff;font-size:12px;margin-right:5px}
+.pill{font-size:12px;border-radius:20px;padding:3px 9px;white-space:nowrap;color:#14264a}.st0{background:#ffe7b8}.st1{background:#cfe0ff}.st2{background:#c9f0d6}
+.kpi{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}.kpi b{display:block;font-size:24px;color:var(--ac)}
 </style></head><body><main id="app">Cargando…</main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -21,6 +26,8 @@ nav{display:flex;gap:4px}nav button{flex:1;padding:9px 2px}.w{border-left:4px so
 // PEGA AQUÍ los datos de tu proyecto de Supabase
 const SB_URL='https://wkceearetlwagjtcpvap.supabase.co';
 const SB_KEY='sb_publishable_SUkE5lhF04lsFZHx4Y16Cg_ndl577uo';
+const OWL='<svg class="owl" viewBox="0 0 100 100" aria-hidden="true"><path d="M18 14l18 10h28l18-10-3 30c8 30-8 48-29 48S13 74 21 44z" fill="#5b8cf0"/><ellipse cx="50" cy="70" rx="19" ry="20" fill="#cfe0ff"/><g fill="#fff" stroke="#14264a" stroke-width="3"><circle cx="37" cy="43" r="13"/><circle cx="63" cy="43" r="13"/></g><g fill="#14264a"><circle cx="38" cy="44" r="5"/><circle cx="62" cy="44" r="5"/></g><path d="M44 55h12l-6 9z" fill="#f4a637"/></svg>';
+const av=n=>`<span class="av">${esc(String(n)[0]?.toUpperCase())}</span>`;
 const app=document.getElementById('app'),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},keep=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 const uid=()=>Math.random().toString(36).slice(2,8).toUpperCase();
@@ -34,34 +41,36 @@ async function cargar(){const id=gid;if(!id)return;const{data,error}=await sb.fr
  const rows=n=>data.filter(r=>r.path.startsWith(`groups/${id}/${n}/`)).map(r=>r.data);
  G=data.find(r=>r.path=='groups/'+id)?.data;T=rows('tasks').sort((a,b)=>a.due.localeCompare(b.due));M=rows('msgs').sort((a,b)=>a.ts-b.ts);draw()}
 function cerrar(){if(canal)sb.removeChannel(canal);canal=null}
-function open(id){cerrar();gid=id;G=null;T=[];M=[];tab='tareas';draw();
+function abrir(id){cerrar();gid=id;G=null;T=[];M=[];tab='tareas';draw();
  canal=sb.channel('g'+id).on('postgres_changes',{event:'*',schema:'public',table:'docs',filter:'gid=eq.'+id},cargar).subscribe();cargar()}
 function home(){cerrar();gid=null;draw()}
 function draw(){
  if(gid&&!G){app.innerHTML='<p>Cargando grupo…</p><button class="s" onclick="home()">Volver</button>';return}
  const old={},f=document.activeElement?.id;app.querySelectorAll('input,select').forEach(e=>old[e.id]=e.value);
 const demo='';
- if(!gid){app.innerHTML=`<h1>🦉 Sin fantasmas</h1><p class="m">Reparto claro y aportaciones a la vista.</p>${demo}
- ${mine.map(g=>`<button class="s" onclick="open('${esc(g.id)}')">${esc(g.name)}</button>`).join('')}
+ if(!gid){app.innerHTML=`<div class="hero"><div><h1>Sin fantasmas</h1><p class="m">Reparto claro y aportaciones a la vista.</p></div>${OWL}</div>${demo}
+ ${mine.map(g=>`<button class="s" onclick="abrir('${esc(g.id)}')">${esc(g.name)}</button>`).join('')}
  <h2>Crear grupo</h2><input id="gn" placeholder="Nombre del trabajo"><label class="m">Fecha de entrega<input id="gd" type="date"></label><input id="yo" placeholder="Tu nombre"><button onclick="create()">Crear grupo</button>
  <h2>Tengo una invitación</h2><input id="code" placeholder="Código del grupo"><input id="yo2" placeholder="Tu nombre"><button onclick="join()">Unirme</button>`}
  else{const done=T.filter(t=>t.st==2).length,pc=T.length?Math.round(done*100/T.length):0,who=me[gid];
  const soon=T.filter(t=>t.st==0&&(new Date(t.due)-Date.now())<2*864e5);
- let h=`<button class="s" onclick="home()">Mis grupos</button><h1>${esc(G.name)}</h1><div class="m">${G.members.length} miembros, entrega ${esc(G.due)}. Eres ${esc(who)}.</div><div class="bar"><i style="width:${pc}%"></i></div><div class="m">${done} de ${T.length} tareas revisadas</div>
+ let h=`<button class="s" onclick="home()">Mis grupos</button><button class="s" onclick="salir()">Salir del grupo</button><div class="hero"><div><h1>${esc(G.name)}</h1><div class="m">${G.members.length} miembros, entrega ${esc(G.due)}</div><div class="bar"><i style="width:${pc}%"></i></div><div class="m">${done} de ${T.length} revisadas (${pc}%). Eres ${esc(who)}.</div></div>${OWL}</div>
  ${soon.map(t=>`<p class="c w">Vence pronto o ya ha vencido: ${esc(t.title)} (${esc(t.who)}, ${esc(t.due)})</p>`).join('')}
  <nav>${['tareas','chat','resumen','invitar'].map(n=>`<button class="${tab==n?'':'s'}" onclick="tab='${n}';draw()">${n[0].toUpperCase()+n.slice(1)}</button>`).join('')}</nav>`;
- if(tab=='tareas')h+=T.map(t=>`<div class="c"><b>${esc(t.title)}</b><div class="m">${esc(t.who)}, ${esc(t.size)}, ${esc(t.due)}. ${['Pendiente','Por revisar','Revisada por '+esc(t.rev)][t.st]}</div>
+ if(tab=='tareas')h+=(T.length?'':'<p class="c">Todavía no hay tareas. Añade la primera.</p>')+['Grande','Mediana','Pequeña'].map((z,k)=>{const L=T.filter(t=>t.size==z);return L.length?`<h2>${z}s</h2>`+L.map(t=>`<div class="c"><div class="row"><span class="ic" style="background:${['#ffd9d9','#ffe9b0','#d3f2dc'][k]}">${['📘','📊','✅'][k]}</span><div><b>${esc(t.title)}</b><div class="m">📅 ${esc(t.due)}</div><div class="m">${av(t.who)}${esc(t.who)}</div></div><span class="pill st${Number(t.st)}">${['Pendiente','Por revisar','Completada'][t.st]}</span></div>
+ ${t.st==2?`<div class="m">Revisada por ${esc(t.rev)}</div>`:''}
  ${String(t.link).startsWith('https://')?`<a href="${esc(t.link)}" target="_blank" rel="noopener">Ver prueba</a><br>`:''}
  ${t.st==0&&t.who==who?`<input id="l${esc(t.id)}" placeholder="Enlace de prueba (https://…)"><button onclick="mark('${esc(t.id)}')">Marcar como hecha</button>`:''}
- ${t.st==1&&t.who!=who?`<button onclick="review('${esc(t.id)}',2)">Confirmar</button><button class="s" onclick="review('${esc(t.id)}',0)">Devolver</button>`:''}</div>`).join('')+
+ ${t.st==1&&t.who!=who?`<button onclick="review('${esc(t.id)}',2)">Confirmar</button><button class="s" onclick="review('${esc(t.id)}',0)">Devolver</button>`:''}</div>`).join(''):''}).join('')+
  `<h2>Nueva tarea</h2><input id="tt" placeholder="Qué hay que hacer"><select id="tw">${G.members.map(m=>`<option>${esc(m)}</option>`).join('')}</select><select id="ts"><option>Pequeña</option><option>Mediana</option><option>Grande</option></select><input id="td" type="date"><button onclick="add()">Añadir tarea</button>`;
  if(tab=='chat')h+=M.map(m=>`<div class="c"><b>${esc(m.who)}</b><br>${esc(m.text)}</div>`).join('')+`<input id="msg" placeholder="Mensaje al grupo"><button onclick="send()">Enviar</button>`;
- if(tab=='resumen')h+=G.members.map(m=>{const s=stats(m);return`<div class="c"><b>${esc(m)}</b><div class="m">${s.all} asignadas, ${s.ok} revisadas, ${s.all-s.ok} sin cerrar</div><div class="bar"><i style="width:${s.all?s.ok*100/s.all:0}%"></i></div></div>`}).join('')+'<button onclick="pdf()">Descargar PDF</button>';
+ if(tab=='resumen')h+=`<div class="c kpi"><div><b>${done}</b>completadas</div><div><b>${T.length-done}</b>abiertas</div><div><b>${G.members.length}</b>miembros</div></div>`+G.members.map(m=>{const s=stats(m);return`<div class="c">${av(m)}<b>${esc(m)}</b><div class="m">${s.all} asignadas, ${s.ok} revisadas, ${s.all-s.ok} sin cerrar</div><div class="bar"><i style="width:${s.all?s.ok*100/s.all:0}%"></i></div></div>`}).join('')+'<button onclick="pdf()">Descargar PDF</button>';
  if(tab=='invitar'){const t=encodeURIComponent(invite());h+=`<p class="c">${esc(invite())}</p><button onclick="copy()">Copiar invitación</button><input id="to" placeholder="Correo o teléfono (no se guarda)"><button class="s" onclick="sendInvite()">Preparar envío</button><p class="m">La invitación incluye el enlace y el código.</p>`}
  app.innerHTML=demo+h}
  for(const id in old){const e=document.getElementById(id);if(e&&old[id])e.value=old[id]}if(f)document.getElementById(f)?.focus()}
+async function salir(){if(!confirm('¿Salir de este grupo?'))return;const id=gid,n=me[id];await put('groups/'+id,{...G,members:G.members.filter(m=>m!=n)});mine=mine.filter(g=>g.id!=id);delete me[id];keep('sf_mine',mine);keep('sf_me',me);home()}
 const val=id=>document.getElementById(id).value.trim();
-function enter(id,name,n){me[id]=n;keep('sf_me',me);if(!mine.some(g=>g.id==id))mine.push({id,name});keep('sf_mine',mine);open(id)}
+function enter(id,name,n){me[id]=n;keep('sf_me',me);if(!mine.some(g=>g.id==id))mine.push({id,name});keep('sf_mine',mine);abrir(id)}
 async function create(){const n=val('yo'),name=val('gn'),due=val('gd');if(!n||!name||!due)return alertBox('Rellena el nombre del trabajo, la fecha y tu nombre.');const id=uid()+uid();await member(id);await put('groups/'+id,{name,due,members:[n]});enter(id,name,n)}
 async function join(){const id=val('code').toUpperCase(),n=val('yo2');if(!/^[A-Z0-9]+$/.test(id)||!n)return alertBox('Escribe el código y tu nombre.');await member(id);const g=await get('groups/'+id);if(!g)return alertBox('No encuentro ese grupo.');if(!g.members.includes(n))await put('groups/'+id,{...g,members:[...g.members,n]});enter(id,g.name,n)}
 function add(){const title=val('tt'),due=val('td'),who=val('tw'),size=val('ts');if(!title||!due)return alertBox('Falta la tarea o la fecha.');const id=uid();document.getElementById('tt').value='';put(`groups/${gid}/tasks/${id}`,{id,title,due,who,size,st:0,link:'',rev:''})}
@@ -70,7 +79,7 @@ function review(id,st){put(`groups/${gid}/tasks/${id}`,{...T.find(x=>x.id==id),s
 function send(){const text=val('msg');if(!text)return;document.getElementById('msg').value='';put(`groups/${gid}/msgs/${uid()+Date.now()}`,{who:me[gid],text,ts:Date.now()})}
 const invite=()=>`Únete a «${G.name}» en Sin fantasmas. Entra en ${location.href.split('#')[0]} y usa el código ${gid}`;
 function copy(){navigator.clipboard?.writeText(invite()).then(()=>alertBox('Invitación copiada.'),()=>alertBox('Selecciona el texto y cópialo.'))}
-function sendInvite(){const to=val('to');if(!to)return;const t=encodeURIComponent(invite()),u=to.includes('@')?`mailto:${encodeURIComponent(to)}?subject=Invitaci%C3%B3n&body=${t}`:`sms:${to.replace(/[^\d+]/g,'')}?body=${t}`;copy();window.open(u,'_blank')}
+function sendInvite(){const to=val('to');if(!to)return;const t=encodeURIComponent(invite()),u=to.includes('@')?`mailto:${encodeURIComponent(to)}?subject=Invitaci%C3%B3n&body=${t}`:`sms:${to.replace(/[^\d+]/g,'')}?body=${t}`;copy();location.href=u}
 const stats=m=>{const a=T.filter(t=>t.who==m);return{all:a.length,ok:a.filter(t=>t.st==2).length}};
 async function pdf(){try{const d=new jspdf.jsPDF();let y=20;const line=s=>{for(const l of d.splitTextToSize(s,175)){if(y>280){d.addPage();y=20}d.text(l,15,y);y+=8}};
  line('Aportaciones: '+G.name);for(const m of G.members){y+=4;const s=stats(m);line(`${m}: ${s.all} asignadas, ${s.ok} revisadas`);T.filter(t=>t.who==m).forEach(t=>line(`  - ${t.title} (${t.size}): ${['pendiente','por revisar','revisada'][t.st]}`))}
